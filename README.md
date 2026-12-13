@@ -65,7 +65,9 @@ Example rows from `metrical_lines`:
 [Latest version](../../releases/latest) - `russian-poetry-corpus-dataset` (~ 10MB)
 
 ### Zenodo (Permanent Archive)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19435427.svg)](https://doi.org/10.5281/zenodo.19435427)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19435426.svg)](https://doi.org/10.5281/zenodo.19435426)
+
+The badge above is the concept DOI and always resolves to the latest version. Version 2.0.0: [10.5281/zenodo.25162081](https://doi.org/10.5281/zenodo.25162081).
 
 The Zenodo archive provides a permanent, citable version with guaranteed long-term preservation backed by CERN.
 
