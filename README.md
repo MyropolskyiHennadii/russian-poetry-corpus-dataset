@@ -8,6 +8,20 @@ The dataset contains numerical representations of poetic meter, strophic structu
 
 The key distinction from [The Russian National Corpus](https://ruscorpora.ru/en) is the **numerical representation of verse metrics** (e.g., `01010101` instead of "четырёхстопный ямб" / "iambic tetrameter"), enabling computational and statistical analysis.
 
+Since version 2.0.0 the dataset also includes an **onomastic layer** for Joseph Brodsky's poems: proper names (toponyms, biblical and historical figures, etc.) linked to the exact poem and line, with a cultural/geographic/religious attribution.
+
+### What's new in 2.0.0
+
+- Table `onomastics` — migrated from the standalone `onomastics.brodsky` database. Contains 2,958 proper name occurrences across 521 Brodsky poems. Each row links a proper name to a specific poem (`id_verse` FK → `poems`) and line (`row_key`).
+  - `wordform` — the proper name (canonical form)
+  - `wordtype` — semantic category (31 types: топоним, персонаж библейский, историко-культурный деятель, etc.)
+  - `descript` — further description (century, city, field of activity)
+  - `itisname` — 1 if the name appears in the poem title
+  - `itisepig` — 1 if in epigraph
+  - `itisdedc` — 1 if in dedication
+  - `id_wordacc` — FK → `wordacc_reference`
+- Table `wordacc_reference` — lookup table for cultural/geographic/religious attribution of proper names (70 entries). Normalized from the former `wordacc` varchar field.
+
 ### Known Limitations
 
 Corpora are not fully complete for each poet — estimated coverage is 90% or above. This level of completeness is sufficient for corpus-level analysis.
@@ -17,6 +31,7 @@ Syntax analysis is in progress: sentence segmentation of poems is complete (`poe
 ## Statistics
 
 - ~98,000 analyzed poetry lines
+- 2,958 proper name occurrences (onomastics) across 521 Brodsky poems
 
 ## Poets
 
@@ -74,6 +89,8 @@ See the [PoetryCorpusModel](https://github.com/MyropolskyiHennadii/PoetryCorpusM
 | SubSentence | `sub_sentences` | Sub-sentence (clause) within a poem sentence |
 | CoordinateSegment | `coordinate_segments` | Coordinate segment within a sub-sentence |
 | ExtractedRange | `extracted_ranges` | Character range extracted from a sub-sentence |
+| Onomastic | `onomastics` | Proper name occurrence in a poem (Brodsky, 2,958 rows) |
+| WordaccReference | `wordacc_reference` | Cultural/geographic/religious attribution of proper names (70 entries) |
 
 ### Key Columns (`metrical_lines`)
 
@@ -101,6 +118,11 @@ Author (1) ──────────< (N) BooksSource (1) ──< (N) Poem
                               │                   │         ├──── (1) Rhyme
                               │                   │         └──── (1) Strophe
                               │                   │
+                              │                   ├──< (N) Onomastic >──(N:1)── WordaccReference
+                              │                   │       (FK: id_verse, id_wordacc;
+                              │                   │        logical link to MetricalLine
+                              │                   │        via id_verse + row_key, no FK)
+                              │                   │
                               └──< (N) PoemSentence
                                           │
                   ┌───────────────────────────────────────────┐
@@ -115,6 +137,19 @@ Author (1) ──────────< (N) BooksSource (1) ──< (N) Poem
 
 MetersGroup (standalone, no FK relations)
 ```
+
+#### Onomastic ↔ line of a poem
+
+`onomastics` has no foreign key to `metrical_lines`. The line is found by a logical join on the poem and the line position:
+
+```sql
+SELECT o.wordform, o.wordtype, w.wordacc, ml.line
+FROM onomastics o
+JOIN metrical_lines ml ON ml.id_verse = o.id_verse AND ml.row_key = o.row_key
+LEFT JOIN wordacc_reference w ON w.id_wordacc = o.id_wordacc;
+```
+
+Note: when `itisname = 1`, `row_key` is often 1, meaning the title, not the first line of the poem body. To analyse names only within the poetic text, filter on `itisname = 0 AND itisepig = 0 AND itisdedc = 0`.
 
 ### Relationship Details
 
@@ -133,6 +168,8 @@ MetersGroup (standalone, no FK relations)
 | Poem | PoemSentence | One-to-Many | `id_verse` |
 | SubSentence | CoordinateSegment | One-to-Many | `id_sub_sentence` |
 | SubSentence | ExtractedRange | One-to-Many | `id_sub_sentence` |
+| Poem | Onomastic | One-to-Many | `id_verse` |
+| WordaccReference | Onomastic | One-to-Many | `id_wordacc` |
 
 ## Installation
 
@@ -156,6 +193,8 @@ The release archive contains the following SQL files (import in this order due t
 10. `sub_sentences.sql`
 11. `coordinate_segments.sql`
 12. `extracted_ranges.sql`
+13. `wordacc_reference.sql` (must precede `onomastics.sql`)
+14. `onomastics.sql`
 
 ### Import Instructions
 
@@ -174,7 +213,8 @@ The release archive contains the following SQL files (import in this order due t
    mysql -u your_username -p russian_poetry_corpus < authors.sql
    mysql -u your_username -p russian_poetry_corpus < books_source.sql
    mysql -u your_username -p russian_poetry_corpus < meters_group.sql
-   # ... import remaining tables in the order listed above ...
+   # ... import remaining tables in the order listed above,
+   # ending with wordacc_reference.sql and then onomastics.sql ...
    ```
 
 4. **Verify import:**
@@ -182,6 +222,10 @@ The release archive contains the following SQL files (import in this order due t
    USE russian_poetry_corpus;
    SELECT COUNT(*) FROM metrical_lines;
    -- Should return ~98,000
+   SELECT COUNT(*) FROM onomastics;
+   -- Should return 2958
+   SELECT COUNT(*) FROM wordacc_reference;
+   -- Should return 70
    ```
 
 ## Sources
@@ -247,6 +291,6 @@ If you use this database in research or publications, please cite:
 
 ---
 
-Last Updated: April 2026
-Database Version: 1.0.0
+Last Updated: December 2026
+Database Version: 2.0.0
 Total lines: 98,000+
